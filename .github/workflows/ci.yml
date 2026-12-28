@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint the scripts
+        run: shellcheck scripts/*.sh
+      - name: Check the Compose file
+        run: PIHOLE_PASSWORD=ci docker compose --env-file .env.example config --quiet
+      - name: An empty password must stop the stack
+        run: |
+          if docker compose --env-file .env.example config --quiet; then
+            echo "Compose accepted an empty password"
+            exit 1
+          fi
+
+  unbound:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Native ARM and x86 machines.
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PIHOLE_TAG: unused
+      PIHOLE_PASSWORD: unused
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start Unbound
+        run: docker compose up -d --build --wait unbound
+      - name: Check DNSSEC
+        run: |
+          query() { docker compose exec -T unbound dig @127.0.0.1 -p 5335 +time=5 +tries=3 "$@" | tee /dev/stderr; }
+          query fail01.dnssec.works | grep -q 'status: SERVFAIL'
+          query +ad dnssec.works > reply
+          grep -q 'status: NOERROR' reply
+          grep -Eq '^;; flags:[^;]* ad[ ;]' reply
+
+  # The whole README, on x86 only: some of GitHub's ARM machines already use port 53.
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free port 53, as docs/troubleshooting.md describes
+        run: |
+          sudo mkdir -p /etc/systemd/resolved.conf.d
+          printf '[Resolve]\nDNSStubListener=no\n' | sudo tee /etc/systemd/resolved.conf.d/no-stub.conf
+          sudo ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
+          sudo systemctl restart systemd-resolved
+
+      - name: Install
+        run: |
+          cp .env.example .env
+          sed -i "s/^PIHOLE_PASSWORD=.*/PIHOLE_PASSWORD='ci-only-password'/" .env
+          ./scripts/check.sh
+          docker compose up -d --build
+
+      - name: Test DNS, blocking and DNSSEC
+        run: ./scripts/test.sh
+
+      - name: Check again while the stack runs
+        run: ./scripts/check.sh
+
+      - name: Back up, then restore into an empty data folder
+        run: |
+          sql() { docker compose exec -T pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "$1"; }
+          docker compose exec -T pihole pihole allow allowed.example.com
+          sql "INSERT INTO adlist (address, enabled, comment) VALUES ('https://example.com/list.txt', 1, 'ci');"
+
+          mkdir -p backups
+          for day in 1 2 3 4 5 6; do touch "backups/homeward-dns-2020010$day-000000.tar.gz"; done
+          ./scripts/backup.sh
+          test "$(ls backups | wc -l)" -eq 5
+          archive=$(ls backups/homeward-dns-*.tar.gz | tail -n 1)
+          test -s "$archive"
+
+          docker compose down
+          sudo rm -rf data
+          sudo tar --numeric-owner -xzf "$archive"
+          docker compose up -d
+          ./scripts/test.sh
+          test "$(sql "SELECT count(*) FROM vw_allowlist WHERE domain = 'allowed.example.com';")" -eq 1
+          test "$(sql "SELECT count(*) FROM adlist WHERE comment = 'ci';")" -eq 1
+
+      - name: Update
+        run: ./scripts/update.sh
+
+      - name: Nothing private shows up in Git
+        run: test -z "$(git status --porcelain)"
+
+      - name: The encrypted DNS fallback works
+        run: |
+          sed -i -E 's/^#(forward-zone|    )/\1/' unbound/unbound.conf
+          grep -q '^forward-zone:' unbound/unbound.conf
+          docker compose up -d --build
+          ./scripts/test.sh
+
+      - name: Show logs
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100
