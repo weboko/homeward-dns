@@ -1,0 +1,43 @@
+name: homeward-dns
+
+services:
+  unbound:
+    build: ./unbound
+    container_name: unbound
+    restart: unless-stopped
+    networks:
+      dns:
+        ipv4_address: 172.30.53.2
+    healthcheck:
+      test: ["CMD", "dig", "+short", "+time=3", "+tries=1", "@127.0.0.1", "-p", "5335", "id.server", "CH", "TXT"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  pihole:
+    image: pihole/pihole:${PIHOLE_TAG:?set PIHOLE_TAG in .env}
+    container_name: pihole
+    restart: unless-stopped
+    depends_on:
+      - unbound
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "${PIHOLE_WEB_PORT:-8080}:80/tcp"
+    environment:
+      TZ: ${TZ:-UTC}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?set PIHOLE_PASSWORD in .env}
+      FTLCONF_dns_upstreams: 172.30.53.2#5335
+      # Answer the home network and VPN networks, which arrive through Docker.
+      FTLCONF_dns_listeningMode: ALL
+    volumes:
+      - ./data/pihole:/etc/pihole
+    networks:
+      dns:
+        ipv4_address: 172.30.53.3
+
+networks:
+  dns:
+    ipam:
+      config:
+        - subnet: 172.30.53.0/24
