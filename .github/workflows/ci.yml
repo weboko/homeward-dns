@@ -104,6 +104,17 @@ jobs:
       - name: Nothing private shows up in Git
         run: test -z "$(git status --porcelain)"
 
+      - name: The test script understands adblock-style lists
+        run: |
+          sql() { docker compose exec -T pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "$1"; }
+          docker compose exec -T pihole sh -c "echo '||ads.example.com^' > /tmp/adblock.txt && chmod 644 /tmp/adblock.txt"
+          sql "UPDATE adlist SET enabled = 0;"
+          sql "INSERT INTO adlist (address, enabled, comment) VALUES ('file:///tmp/adblock.txt', 1, 'ci');"
+          docker compose exec -T pihole pihole -g
+          ./scripts/test.sh > "$RUNNER_TEMP/result" || { cat "$RUNNER_TEMP/result"; exit 1; }
+          cat "$RUNNER_TEMP/result"
+          grep -q '^pass  ads.example.com is blocked$' "$RUNNER_TEMP/result"
+
       - name: The encrypted DNS fallback works
         run: |
           sed -i -E 's/^#(forward-zone|    )/\1/' unbound/unbound.conf

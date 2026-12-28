@@ -45,9 +45,11 @@ for protocol in UDP TCP; do
   fi
 done
 
-# Skip pattern entries, local names and anything the user has allowed.
+# Adblock-style lists store "||domain^", so strip that down to the domain first.
+# Then skip pattern entries, local names and anything the user has allowed.
 blocked=$(docker compose exec -T pihole pihole-FTL sqlite3 -readonly /etc/pihole/gravity.db \
-  "SELECT domain FROM vw_gravity WHERE domain LIKE '%.%' AND domain NOT GLOB '*[^a-z0-9.-]*'
+  "SELECT domain FROM (SELECT rtrim(ltrim(domain, '|'), '^') AS domain FROM vw_gravity)
+   WHERE domain LIKE '%.%' AND domain NOT GLOB '*[^a-z0-9.-]*'
    AND domain GLOB '*[a-z]' AND domain NOT LIKE '%.localdomain'
    AND domain NOT IN (SELECT domain FROM vw_allowlist) LIMIT 1;" | tr -d '\r' || true)
 if [[ -z $blocked ]]; then
