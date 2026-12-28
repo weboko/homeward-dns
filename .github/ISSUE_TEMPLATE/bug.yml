@@ -1,0 +1,38 @@
+name: Problem report
+description: Something does not work as the docs say
+body:
+  - type: markdown
+    attributes:
+      value: >
+        If your internet stopped working, set the router's DNS back to automatic first.
+        Remove passwords, tokens, public IP addresses and device names before you post.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine and operating system
+      placeholder: Raspberry Pi 5, Raspberry Pi OS 64-bit (Trixie)
+    validations:
+      required: true
+  - type: input
+    id: vpn
+    attributes:
+      label: VPN app and the device it runs on, if any
+      placeholder: Tailscale on iPhone
+  - type: textarea
+    id: checks
+    attributes:
+      label: Output of ./scripts/check.sh and ./scripts/test.sh
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output of docker compose logs --tail 50
+      render: text

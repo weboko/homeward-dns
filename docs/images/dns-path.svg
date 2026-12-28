@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 520" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Every DNS question goes through Pi-hole, then Unbound</title>
+  <desc id="d">Devices at home reach Pi-hole at the Pi's home address. Devices away from home reach it at its private VPN address. Pi-hole blocks ad domains and passes the rest to Unbound, which asks the DNS servers on the internet.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#6b7280"/></marker>
+  </defs>
+  <rect width="880" height="520" rx="12" fill="#ffffff"/>
+  <g fill="#ffffff" stroke="#b8bcc4" stroke-width="1.5">
+    <rect x="30" y="30" width="395" height="84" rx="8"/>
+    <rect x="455" y="30" width="395" height="84" rx="8"/>
+    <rect x="30" y="184" width="820" height="180" rx="8" fill="#f1f2f4"/>
+    <rect x="480" y="234" width="340" height="106" rx="8"/>
+    <rect x="265" y="428" width="585" height="62" rx="8"/>
+    <rect x="60" y="234" width="340" height="106" rx="8" fill="#dbe8f7" stroke="#2470cf" stroke-width="2.5"/>
+  </g>
+  <g fill="none" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)">
+    <path d="M130 114V231"/>
+    <path d="M652 114V150H330V231"/>
+    <path d="M401 287H478"/>
+    <path d="M650 340V426"/>
+  </g>
+  <g fill="#17191c" font-size="17" font-weight="600">
+    <text x="50" y="64">Devices at home</text>
+    <text x="475" y="64">Devices away from home</text>
+    <text x="830" y="216" text-anchor="end">Raspberry Pi, Docker</text>
+    <text x="80" y="268">Pi-hole</text>
+    <text x="500" y="268">Unbound</text>
+    <text x="557" y="465" text-anchor="middle">DNS servers on the internet</text>
+  </g>
+  <g fill="#4b5058" font-size="15">
+    <text x="50" y="92">The router tells them to use the Pi for DNS</text>
+    <text x="475" y="92">Through Tailscale or a VPN's own network</text>
+    <text x="142" y="144">Home IP, port 53</text>
+    <text x="410" y="170">Private VPN IP, port 53</text>
+    <text x="80" y="296">Blocks ad domains</text>
+    <text x="80" y="320">Passes on the rest</text>
+    <text x="500" y="296">Does the real lookup</text>
+    <text x="500" y="320">Port 5335, private</text>
+    <text x="662" y="402">Only allowed domains</text>
+  </g>
+</svg>
